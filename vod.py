@@ -18,7 +18,7 @@ VOD_SOURCES = [
     (
         "duo",
         "duo/duo.json",
-        "https://raw.githubusercontent.com/IHKHK/hk-iptv/main/duo/",
+        "https://raw.githubusercontent.com/IHKHK/hk-vod/main/duo/",
         "config",
     ),
     (
