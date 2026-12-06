@@ -1,4 +1,4 @@
-name: Update IPTV Source
+name: Update VOD Source
 
 on:
   schedule:
@@ -25,9 +25,6 @@ jobs:
     - name: Install dependencies
       run: pip install -r requirements.txt
 
-    - name: Run script
-      run: python main.py
-
     - name: Run VOD script
       run: python vod.py
 
@@ -35,6 +32,6 @@ jobs:
       run: |
         git config --local user.email "action@github.com"
         git config --local user.name "GitHub Action"
-        git add hk_live.m3u all_live.m3u vod.json
-        git commit -m "Auto-update IPTV playlists" || echo "No changes to commit"
+        git add vod.json
+        git commit -m "Auto-update VOD playlist" || echo "No changes to commit"
         git push
