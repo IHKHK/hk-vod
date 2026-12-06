@@ -1,0 +1,40 @@
+name: Update IPTV Source
+
+on:
+  schedule:
+    # 每天香港時間 12:00 和 00:00 運行 (UTC 06:00, 18:00)
+    - cron: '0 6,18 * * *'
+  workflow_dispatch: # 允許手動點擊按鈕
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v3
+
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+
+    - name: Install dependencies
+      run: pip install -r requirements.txt
+
+    - name: Run script
+      run: python main.py
+
+    - name: Run VOD script
+      run: python vod.py
+
+    - name: Commit and push
+      run: |
+        git config --local user.email "action@github.com"
+        git config --local user.name "GitHub Action"
+        git add hk_live.m3u all_live.m3u vod.json
+        git commit -m "Auto-update IPTV playlists" || echo "No changes to commit"
+        git push
