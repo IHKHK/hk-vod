@@ -88,11 +88,17 @@ def main():
             if not isinstance(config, dict) or not isinstance(config.get("sites"), list):
                 print(f"⚠️ 跳過 {name}：無效 config", flush=True)
                 continue
-            # 改寫相對路徑，保持 config 自洽 (spider/parses/rules/sites 同源邏輯不變)
-            config = rewrite_entry(config, base)
-            out_name = f"{name}.json"
-            write_json(out_name, config)
-            add_url(RAW_BASE + out_name, name)
+            # 遠端 config：index 直接用原始 URL（保證同原版完全一致，search 行為不變）
+            # 本機 config：改寫相對路徑成絕對 URL 後 mirror 到 repo
+            if ref.startswith("http"):
+                add_url(ref, name)
+                # 另存一份原樣參考（不改寫）
+                write_json(f"{name}.json", config)
+            else:
+                config = rewrite_entry(config, base)
+                out_name = f"{name}.json"
+                write_json(out_name, config)
+                add_url(RAW_BASE + out_name, name)
             continue
 
         if kind == "multi":
