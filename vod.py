@@ -5,8 +5,8 @@ from concurrent.futures import ThreadPoolExecutor
 # --- 設定區 ---
 
 # 來源類型:
-#   "config" — 直接有 sites 陣列嘅 TVBox 配置
-#   "multi"  — 只有 urls 陣列嘅配置合集 (逐個 fetch 子配置)
+#   "config" — 直接有 sites 陣列嘅 TVBox 配置 (mirror 成獨立自洽 config)
+#   "multi"  — 只有 urls 陣列嘅配置合集 (展開加入 index)
 # 每個來源: (名稱, 來源 URL 或本機路徑, 相對路徑 base URL, 類型)
 VOD_SOURCES = [
     (
@@ -35,7 +35,8 @@ VOD_SOURCES = [
     ),
 ]
 
-# 輸出檔案
+# 呢個 repo 嘅 raw base (用於 index 指向本 repo 產生嘅 config)
+RAW_BASE = "https://raw.githubusercontent.com/IHKHK/hk-vod/main/"
 VOD_OUTPUT = "vod.json"
 
 # --- 邏輯區 ---
@@ -52,10 +53,6 @@ def fetch_json(ref, timeout=15):
     except (requests.RequestException, json.JSONDecodeError, OSError):
         return None
 
-def url_base(url):
-    """由 URL 推斷相對路徑 base (到最後一個 /)"""
-    return url.rsplit("/", 1)[0] + "/"
-
 def rewrite_relative(value, base):
     if isinstance(value, str) and value.startswith("./"):
         return base + value[2:]
@@ -68,73 +65,53 @@ def rewrite_entry(entry, base):
         return [rewrite_entry(v, base) for v in entry]
     return rewrite_relative(entry, base)
 
-def load_source(source):
-    """載入來源，回傳 [(config, base), ...]"""
-    name, ref, base, kind = source
-    print(f"📥 正在載入 {name}: {ref}", flush=True)
+def write_json(path, data):
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+    print(f"✅ 已寫入 {path}", flush=True)
 
-    if kind == "multi":
-        collection = fetch_json(ref)
-        if not isinstance(collection, dict):
-            return []
-        sub_urls = [item.get("url") for item in collection.get("urls", []) if item.get("url")]
-        results = []
-        with ThreadPoolExecutor(max_workers=16) as pool:
-            fetched = list(pool.map(fetch_json, sub_urls))
-        for sub_url, sub_config in zip(sub_urls, fetched):
-            if isinstance(sub_config, dict):
-                results.append((sub_config, url_base(sub_url)))
-        return results
+def main():
+    index_urls = []
+    seen = set()
 
-    config = fetch_json(ref)
-    return [(config, base)] if isinstance(config, dict) else []
+    def add_url(url, name):
+        if not url or url in seen:
+            return
+        seen.add(url)
+        index_urls.append({"url": url, "name": name})
 
-def merge_configs(loaded):
-    """合併多個 (config, base)，sites/lives 串聯 (按 key 去重)，top-level 取第一個"""
-    merged = {}
-    sites = []
-    lives = []
-    seen_keys = set()
-    for config, base in loaded:
-        if not merged:
-            for key, value in config.items():
-                if key in ("sites", "lives"):
-                    continue
-                merged[key] = rewrite_entry(value, base)
-        for site in config.get("sites", []):
-            site = rewrite_entry(site, base)
-            key = site.get("key")
-            if key and key in seen_keys:
+    for name, ref, base, kind in VOD_SOURCES:
+        print(f"📥 正在載入 {name}: {ref}", flush=True)
+
+        if kind == "config":
+            config = fetch_json(ref)
+            if not isinstance(config, dict) or not isinstance(config.get("sites"), list):
+                print(f"⚠️ 跳過 {name}：無效 config", flush=True)
                 continue
-            if key:
-                seen_keys.add(key)
-            sites.append(site)
-        for life in config.get("lives", []):
-            lives.append(rewrite_entry(life, base))
+            # 改寫相對路徑，保持 config 自洽 (spider/parses/rules/sites 同源邏輯不變)
+            config = rewrite_entry(config, base)
+            out_name = f"{name}.json"
+            write_json(out_name, config)
+            add_url(RAW_BASE + out_name, name)
+            continue
 
-    merged["sites"] = sites
-    if lives:
-        merged["lives"] = lives
-    return merged
+        if kind == "multi":
+            collection = fetch_json(ref)
+            if not isinstance(collection, dict):
+                print(f"⚠️ 跳過 {name}：無效合集", flush=True)
+                continue
+            items = [(item.get("url"), item.get("name") or name)
+                     for item in collection.get("urls", []) if item.get("url")]
+            for url, label in items:
+                add_url(url, label)
+            print(f"   {name}: 加入 {len(items)} 條", flush=True)
 
-def write_vod_json(config):
-    with open(VOD_OUTPUT, "w", encoding="utf-8") as f:
-        json.dump(config, f, ensure_ascii=False, indent=2)
-    print(f"✅ 已寫入 {VOD_OUTPUT}", flush=True)
-
-if __name__ == "__main__":
-    loaded = []
-    for source in VOD_SOURCES:
-        loaded.extend(load_source(source))
-
-    if not loaded:
-        print("❌ 沒有任何來源載入成功。", flush=True)
+    if not index_urls:
+        print("❌ 沒有任何來源可用。", flush=True)
         raise SystemExit(1)
 
-    merged = merge_configs(loaded)
-    write_vod_json(merged)
-    print(
-        f"🎉 完成！共 {len(merged.get('sites', []))} 個 VOD 站點"
-        f"（{len(loaded)} 個子配置合併）。",
-        flush=True,
-    )
+    write_json(VOD_OUTPUT, {"urls": index_urls})
+    print(f"🎉 完成！index 共 {len(index_urls)} 條來源。", flush=True)
+
+if __name__ == "__main__":
+    main()

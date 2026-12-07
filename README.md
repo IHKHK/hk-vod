@@ -1,20 +1,24 @@
 # 📺 HK VOD Auto Updater | 點播源自動更新
 
-以 [guoting/bh](https://framagit.org/guoting/bh) 為首嘅 TVBox 點播架構，定時合併多個 VOD 來源，輸出單一 `vod.json`。
+以 [guoting/bh](https://framagit.org/guoting/bh) 為首嘅 TVBox 點播架構，定時更新並輸出 **多源 index**（每個來源保持自洽 spider/parses/rules），解決混合合併導致搜尋失效嘅問題。
 
-## 🚀 訂閱地址
+## 🚀 訂閱地址（多源 index）
 
 | 線路 | 鏈接 |
 | :--- | :--- |
 | **CDN (推薦)** | `https://cdn.jsdelivr.net/gh/IHKHK/hk-vod@main/vod.json` |
 | **GitHub Raw** | `https://raw.githubusercontent.com/IHKHK/hk-vod/main/vod.json` |
 
+單獨源：
+- Guoting：`https://raw.githubusercontent.com/IHKHK/hk-vod/main/guoting.json`
+- Duo：`https://raw.githubusercontent.com/IHKHK/hk-vod/main/duo.json`
+
 ## ✨ 特點
 
-- **多源合併**：guoting / duo / noimank / collection (59 條) 等來源
-- **並發抓取**：16 線程、15s timeout，快速更新
-- **去重**：按 `key` 去重
-- **相對路徑改寫**：每個來源用自身 base 改寫成絕對 URL
+- **多源 index**：`vod.json` 為 TVBox `urls` index，可逐個切換來源
+- **自洽 config**：每個來源獨立保留自己嘅 spider/parses/rules/sites（唔再混合）
+- **自動 mirror**：guoting/duo 同步並改寫相對路徑為絕對 URL
+- **合集展開**：noimank / collection (59 條) 展開加入 index（去重）
 - **全自動**：GitHub Actions 每日 12:00 / 00:00 HKT 更新
 
 ## 🛠️ 自行部署
