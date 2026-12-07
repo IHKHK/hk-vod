@@ -65,10 +65,67 @@ def rewrite_entry(entry, base):
         return [rewrite_entry(v, base) for v in entry]
     return rewrite_relative(entry, base)
 
+def url_base(url):
+    return url.rsplit("/", 1)[0] + "/"
+
 def write_json(path, data):
     with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
     print(f"✅ 已寫入 {path}", flush=True)
+
+GUOTING_ENGINES = {
+    "csp_XBPQ", "csp_XYQHiker", "csp_XPath", "csp_XYQHikerAL", "csp_XPathMacFilter",
+    "csp_XPathFilter", "csp_XYQBiu", "csp_AppYsV2",
+}
+
+def is_compatible_site(site, guoting_apis):
+    api = str(site.get("api", ""))
+    typ = site.get("type")
+    if typ == 1:
+        return True
+    # drpy/js style
+    if "drpy" in api or api.endswith(".js") or api.endswith(".py"):
+        return True
+    # generic engines supported by guoting spider
+    if api in GUOTING_ENGINES:
+        return True
+    # csp supported by guoting spider (same api name exists in guoting)
+    if api.startswith("csp_") and api in guoting_apis:
+        return True
+    # plain json ext sites with no csp api
+    if not api.startswith("csp_") and api:
+        return True
+    return False
+
+def merge_sites_into_base(base_config, extra_configs):
+    """以 base_config(guoting) 為主，追加相容站點，key 去重"""
+    merged = json.loads(json.dumps(base_config))  # deep copy
+    seen_keys = set()
+    sites = []
+    for s in merged.get("sites", []):
+        k = s.get("key")
+        if k:
+            if k in seen_keys:
+                continue
+            seen_keys.add(k)
+        sites.append(s)
+    guoting_apis = {str(s.get("api", "")) for s in merged.get("sites", [])}
+
+    added = 0
+    for cfg, base, name in extra_configs:
+        for site in cfg.get("sites", []):
+            site = rewrite_entry(site, base)
+            k = site.get("key")
+            if k and k in seen_keys:
+                continue
+            if not is_compatible_site(site, guoting_apis):
+                continue
+            if k:
+                seen_keys.add(k)
+            sites.append(site)
+            added += 1
+    merged["sites"] = sites
+    return merged, added
 
 def main():
     index_urls = []
@@ -80,6 +137,10 @@ def main():
         seen.add(url)
         index_urls.append({"url": url, "name": name})
 
+    guoting_config = None
+    guoting_base = None
+    extra_configs = []  # (config, base, name) for migration
+
     for name, ref, base, kind in VOD_SOURCES:
         print(f"📥 正在載入 {name}: {ref}", flush=True)
 
@@ -88,16 +149,23 @@ def main():
             if not isinstance(config, dict) or not isinstance(config.get("sites"), list):
                 print(f"⚠️ 跳過 {name}：無效 config", flush=True)
                 continue
-            # 遠端 config：index 直接用原始 URL（保證同原版完全一致，search 行為不變）
-            # 本機 config：改寫相對路徑成絕對 URL 後 mirror 到 repo
+
+            if name == "guoting":
+                guoting_config = config
+                guoting_base = base
+                add_url(ref, name)
+                write_json(f"{name}.json", config)
+                continue
+
+            # 其他 config：mirror + 納入 migration
+            mirrored = rewrite_entry(json.loads(json.dumps(config)), base) if base else config
+            extra_configs.append((mirrored, base or "", name))
             if ref.startswith("http"):
                 add_url(ref, name)
-                # 另存一份原樣參考（不改寫）
                 write_json(f"{name}.json", config)
             else:
-                config = rewrite_entry(config, base)
                 out_name = f"{name}.json"
-                write_json(out_name, config)
+                write_json(out_name, mirrored)
                 add_url(RAW_BASE + out_name, name)
             continue
 
@@ -108,13 +176,46 @@ def main():
                 continue
             items = [(item.get("url"), item.get("name") or name)
                      for item in collection.get("urls", []) if item.get("url")]
+            # 加入 index
             for url, label in items:
                 add_url(url, label)
             print(f"   {name}: 加入 {len(items)} 條", flush=True)
 
+            # 並發抓取子 config 作 migration
+            urls = [u for u, _ in items]
+            with ThreadPoolExecutor(max_workers=16) as pool:
+                fetched = list(pool.map(fetch_json, urls))
+            ok = 0
+            for (url, label), cfg in zip(items, fetched):
+                if isinstance(cfg, dict) and isinstance(cfg.get("sites"), list):
+                    extra_configs.append((cfg, url_base(url), label))
+                    ok += 1
+            print(f"   {name}: 可 migration 子配置 {ok}/{len(items)}", flush=True)
+
     if not index_urls:
         print("❌ 沒有任何來源可用。", flush=True)
         raise SystemExit(1)
+
+    # 以 guoting 為主檔做 migration 合併
+    if isinstance(guoting_config, dict):
+        main_cfg, added = merge_sites_into_base(guoting_config, extra_configs)
+        # main 用 guoting 原樣 top-level，但 sites 已合併；相對路徑要改成 guoting base
+        # 注意：guoting base sites 本身可能有 ./ 相對路徑，要改寫
+        main_cfg["sites"] = [rewrite_entry(s, guoting_base) if not str(s.get("api","")).startswith("http") else s for s in main_cfg["sites"]]
+        # 更安全：全部改寫一次
+        main_fixed = {}
+        for k, v in main_cfg.items():
+            if k == "sites":
+                main_fixed[k] = [rewrite_entry(s, guoting_base) if any(str(x).startswith('./') for x in json.dumps(s, ensure_ascii=False).split('"')) else s for s in v]
+            else:
+                main_fixed[k] = rewrite_entry(v, guoting_base)
+        # 簡化：直接整體改寫一次（guoting base）
+        main_fixed = rewrite_entry(main_cfg, guoting_base)
+        write_json("main.json", main_fixed)
+        # 把 main 放 index 第一位
+        main_url = RAW_BASE + "main.json"
+        index_urls = [{"url": main_url, "name": "main(guoting主檔)"}] + [u for u in index_urls if u["url"] != main_url]
+        print(f"🧩 main.json: guoting 主檔 + 合併相容站點 {added} 個，總 {len(main_fixed.get('sites',[]))} 站", flush=True)
 
     write_json(VOD_OUTPUT, {"urls": index_urls})
     print(f"🎉 完成！index 共 {len(index_urls)} 條來源。", flush=True)

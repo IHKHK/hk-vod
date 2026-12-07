@@ -1,6 +1,10 @@
 {
   "urls": [
     {
+      "url": "https://raw.githubusercontent.com/IHKHK/hk-vod/main/main.json",
+      "name": "main(guoting主檔)"
+    },
+    {
       "url": "https://framagit.org/guoting/bh/-/raw/main/api.json?ref_type=heads",
       "name": "guoting"
     },
