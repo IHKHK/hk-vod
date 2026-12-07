@@ -1,6 +1,10 @@
 {
   "urls": [
     {
+      "url": "https://raw.githubusercontent.com/IHKHK/hk-vod/main/my.json",
+      "name": "我的點播源(guoting主檔)"
+    },
+    {
       "url": "https://raw.githubusercontent.com/IHKHK/hk-vod/main/main.json",
       "name": "main(guoting主檔)"
     },

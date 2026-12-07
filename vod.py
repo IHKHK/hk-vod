@@ -196,26 +196,21 @@ def main():
         print("❌ 沒有任何來源可用。", flush=True)
         raise SystemExit(1)
 
-    # 以 guoting 為主檔做 migration 合併
+    # 以 guoting 為主檔做 migration 合併（自己的點播源）
     if isinstance(guoting_config, dict):
         main_cfg, added = merge_sites_into_base(guoting_config, extra_configs)
-        # main 用 guoting 原樣 top-level，但 sites 已合併；相對路徑要改成 guoting base
-        # 注意：guoting base sites 本身可能有 ./ 相對路徑，要改寫
-        main_cfg["sites"] = [rewrite_entry(s, guoting_base) if not str(s.get("api","")).startswith("http") else s for s in main_cfg["sites"]]
-        # 更安全：全部改寫一次
-        main_fixed = {}
-        for k, v in main_cfg.items():
-            if k == "sites":
-                main_fixed[k] = [rewrite_entry(s, guoting_base) if any(str(x).startswith('./') for x in json.dumps(s, ensure_ascii=False).split('"')) else s for s in v]
-            else:
-                main_fixed[k] = rewrite_entry(v, guoting_base)
-        # 簡化：直接整體改寫一次（guoting base）
+        # 整體改寫一次（guoting base），確保 guoting 原有 ./ 相對路徑變絕對
         main_fixed = rewrite_entry(main_cfg, guoting_base)
         write_json("main.json", main_fixed)
-        # 把 main 放 index 第一位
+        write_json("my.json", main_fixed)
+        # 把自己的點播源放 index 第一位
+        my_url = RAW_BASE + "my.json"
         main_url = RAW_BASE + "main.json"
-        index_urls = [{"url": main_url, "name": "main(guoting主檔)"}] + [u for u in index_urls if u["url"] != main_url]
-        print(f"🧩 main.json: guoting 主檔 + 合併相容站點 {added} 個，總 {len(main_fixed.get('sites',[]))} 站", flush=True)
+        index_urls = [
+            {"url": my_url, "name": "我的點播源(guoting主檔)"},
+            {"url": main_url, "name": "main(guoting主檔)"},
+        ] + [u for u in index_urls if u["url"] not in (my_url, main_url)]
+        print(f"🧩 my.json/main.json: guoting 主檔 + 合併相容站點 {added} 個，總 {len(main_fixed.get('sites',[]))} 站", flush=True)
 
     write_json(VOD_OUTPUT, {"urls": index_urls})
     print(f"🎉 完成！index 共 {len(index_urls)} 條來源。", flush=True)
