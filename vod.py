@@ -199,10 +199,10 @@ def main():
     # 以 guoting 為主檔做 migration 合併（自己的點播源）
     if isinstance(guoting_config, dict):
         main_cfg, added = merge_sites_into_base(guoting_config, extra_configs)
-        # 整體改寫一次（guoting base），確保 guoting 原有 ./ 相對路徑變絕對
-        main_fixed = rewrite_entry(main_cfg, guoting_base)
-        write_json("main.json", main_fixed)
-        write_json("my.json", main_fixed)
+        # 保留 guoting 原有 ./ 相對路徑（已 migration 全套檔案到 hk-vod），確保同原 guoting 行為一致（搜尋可用）
+        # 額外來源站點已在 merge_sites_into_base 內按各自 base 改寫為絕對路徑
+        write_json("main.json", main_cfg)
+        write_json("my.json", main_cfg)
         # 把自己的點播源放 index 第一位
         my_url = RAW_BASE + "my.json"
         main_url = RAW_BASE + "main.json"
@@ -210,7 +210,7 @@ def main():
             {"url": my_url, "name": "我的點播源(guoting主檔)"},
             {"url": main_url, "name": "main(guoting主檔)"},
         ] + [u for u in index_urls if u["url"] not in (my_url, main_url)]
-        print(f"🧩 my.json/main.json: guoting 主檔 + 合併相容站點 {added} 個，總 {len(main_fixed.get('sites',[]))} 站", flush=True)
+        print(f"🧩 my.json/main.json: guoting 主檔 + 合併相容站點 {added} 個，總 {len(main_cfg.get('sites',[]))} 站", flush=True)
 
     write_json(VOD_OUTPUT, {"urls": index_urls})
     print(f"🎉 完成！index 共 {len(index_urls)} 條來源。", flush=True)
