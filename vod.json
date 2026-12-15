@@ -1,0 +1,48 @@
+{
+  "urls": [
+    {
+      "url": "https://raw.githubusercontent.com/IHKHK/hk-vod/main/main.json",
+      "name": "我的點播源(guoting 主檔)"
+    },
+    {
+      "url": "http://xhztv.top/4k.json",
+      "name": "小盒子4K"
+    },
+    {
+      "url": "http://xhztv.top/xhz",
+      "name": "小盒子單倉"
+    },
+    {
+      "url": "http://xhztv.top/dc",
+      "name": "小盒子多倉"
+    },
+    {
+      "url": "https://raw.liucn.cc/box/m.json",
+      "name": "老劉備"
+    },
+    {
+      "url": "https://szyyds.cn/tv/x.json",
+      "name": "小馬"
+    },
+    {
+      "url": "http://47.96.82.41:5188/rose/18/xgg.json",
+      "name": "倫理接口"
+    },
+    {
+      "url": "https://6800.kstore.vip/fish.json",
+      "name": "無名"
+    },
+    {
+      "url": "http://hello.肥猫.net/tv",
+      "name": "肥貓"
+    },
+    {
+      "url": "http://xmbjm.fh4u.org/dc.txt",
+      "name": "拾光多倉"
+    },
+    {
+      "url": "http://ztha.top/TVBox/GYCK.json",
+      "name": "挺好分享多倉"
+    }
+  ]
+}
