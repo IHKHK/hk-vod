@@ -1,0 +1,22 @@
+{
+  "sites": [
+    {
+      "key": "my_example",
+      "name": "我的站｜示例",
+      "type": 3,
+      "api": "csp_AppYsV2",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1,
+      "ext": "https://example.com/api.php"
+    }
+  ],
+  "lives": [
+    {
+      "name": "示例直播",
+      "type": 0,
+      "url": "https://example.com/live.m3u8"
+    }
+  ],
+  "overrides": {}
+}

@@ -1,0 +1,39 @@
+name: Build my main.json
+
+on:
+  schedule:
+    # 每日香港時間 13:00 (UTC 05:00)
+    - cron: '0 5 * * *'
+  workflow_dispatch:
+  push:
+    paths:
+      - my_sources.json
+      - build_main.py
+      - .github/workflows/build-main.yml
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Build main.json
+        run: python build_main.py --refresh
+
+      - name: Commit and push
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "GitHub Action"
+          git add api.json main.json my.json
+          git commit -m "Auto-build main.json (guoting + my_sources)" || echo "No changes to commit"
+          git push
