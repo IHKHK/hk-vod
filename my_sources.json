@@ -90,6 +90,13 @@
       "type": 1,
       "api": "http://api.xinlangapi.com/xinlangapi.php/provide/vod/",
       "searchable": 1
+    },
+    {
+      "key": "IK资源",
+      "name": "IK｜采集",
+      "type": 1,
+      "api": "https://ikunzyapi.com/api.php/provide/vod/from/ikm3u8/",
+      "searchable": 1
     }
   ],
   "lives": [],
